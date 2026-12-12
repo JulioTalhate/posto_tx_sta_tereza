@@ -3,43 +3,67 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitor Remoto FM</title>
+  <title>Monitor Remoto FM - Sta. Teresa</title>
   <style>
     body { font-family: sans-serif; text-align: center; background: #121212; color: #fff; padding: 40px 20px; }
-    button { padding: 15px 30px; font-size: 18px; background: #00c853; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
-    button:disabled { background: #555; }
-    #status { margin-top: 20px; color: #aaa; }
+    button { padding: 15px 30px; font-size: 18px; color: #fff; border: none; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    .btn-play { background: #00c853; }
+    .btn-play:hover { background: #00e676; }
+    .btn-stop { background: #d50000; }
+    .btn-stop:hover { background: #ff1744; }
+    #status { margin-top: 20px; color: #aaa; font-size: 15px; }
   </style>
 </head>
 <body>
   <h2>Monitor TX Santa Teresa</h2>
-  <button id="btnPlay">Ouvir Áudio ao Vivo</button>
+  <button id="btnToggle" class="btn-play">Ouvir Áudio ao Vivo</button>
   <p id="status">Aguardando clique para iniciar o áudio...</p>
 
   <script>
-    const btn = document.getElementById('btnPlay');
+    const btn = document.getElementById('btnToggle');
     const status = document.getElementById('status');
 
+    let isPlaying = false;
+    let ws = null;
+    let audioCtx = null;
+
     btn.onclick = () => {
-      btn.disabled = true;
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
+      if (!isPlaying) {
+        iniciarAudio();
+      } else {
+        pararAudio();
+      }
+    };
+
+    function iniciarAudio() {
+      isPlaying = true;
+      btn.innerText = "Parar Áudio";
+      btn.className = "btn-stop";
+      status.innerText = "Conectando à nuvem...";
+
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
       let nextTime = audioCtx.currentTime;
 
-      // Conecta automaticamente usando wss:// (seguro) ou ws://
       const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-      const ws = new WebSocket(protocol + window.location.host);
+      ws = new WebSocket(protocol + window.location.host);
       ws.binaryType = 'arraybuffer';
 
-      ws.onopen = () => status.innerText = "Conectado à nuvem! Aguardando sinal do ESP32...";
-      ws.onclose = () => { status.innerText = "Desconectado."; btn.disabled = false; };
+      ws.onopen = () => {
+        status.innerText = "Conectado! Aguardando sinal do ESP32...";
+      };
+
+      ws.onclose = () => {
+        if (isPlaying) pararAudio();
+        status.innerText = "Conexão encerrada.";
+      };
 
       ws.onmessage = (event) => {
+        if (!isPlaying) return;
         status.innerText = "Recebendo áudio ao vivo!";
         const rawData = new Uint8Array(event.data);
         const audioBuffer = audioCtx.createBuffer(1, rawData.length, 8000);
         const channelData = audioBuffer.getChannelData(0);
 
-        // Converte os bytes (0 a 255) para o formato de som do navegador (-1.0 a 1.0)
         for (let i = 0; i < rawData.length; i++) {
           channelData[i] = (rawData[i] - 128) / 128.0;
         }
@@ -52,7 +76,24 @@
         source.start(nextTime);
         nextTime += audioBuffer.duration;
       };
-    };
+    }
+
+    function pararAudio() {
+      isPlaying = false;
+      btn.innerText = "Ouvir Áudio ao Vivo";
+      btn.className = "btn-play";
+      status.innerText = "Áudio pausado.";
+
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+      }
+    }
   </script>
 </body>
 </html>
+
