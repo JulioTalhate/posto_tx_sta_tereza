@@ -3,97 +3,161 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitor Remoto FM - Sta. Teresa</title>
+  <title>Posto TX Sta. Tereza - Telemetria e Áudio</title>
   <style>
-    body { font-family: sans-serif; text-align: center; background: #121212; color: #fff; padding: 40px 20px; }
-    button { padding: 15px 30px; font-size: 18px; color: #fff; border: none; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    body { font-family: 'Segoe UI', sans-serif; background: #121212; color: #fff; margin: 0; padding: 20px; display: flex; justify-content: center; }
+    .container { max-width: 450px; width: 100%; }
+    h2 { text-align: center; color: #00e676; margin-bottom: 5px; }
+    .sub { text-align: center; color: #888; font-size: 13px; margin-bottom: 20px; }
+    .card { background: #1e1e1e; border-radius: 10px; padding: 18px; margin-bottom: 15px; border: 1px solid #333; }
+    .card h3 { margin-top: 0; font-size: 15px; color: #bbb; border-bottom: 1px solid #333; padding-bottom: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-size: 15px; }
+    .badge { padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 13px; }
+    .ok { background: #1b5e20; color: #a5d6a7; }
+    .alerta { background: #b71c1c; color: #ffcdd2; }
+    .off { background: #333; color: #aaa; }
+    button { padding: 12px 20px; font-size: 15px; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .btn-full { width: 100%; padding: 14px; font-size: 16px; }
     .btn-play { background: #00c853; }
-    .btn-play:hover { background: #00e676; }
     .btn-stop { background: #d50000; }
-    .btn-stop:hover { background: #ff1744; }
-    #status { margin-top: 20px; color: #aaa; font-size: 15px; }
+    .btn-cmd { background: #2979ff; padding: 8px 14px; font-size: 13px; }
+    .btn-cmd:active { background: #1565c0; }
+    input[type="password"] { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #444; background: #2a2a2a; color: #fff; box-sizing: border-box; font-size: 16px; text-align: center; letter-spacing: 4px; }
+    #status { text-align: center; font-size: 13px; color: #aaa; margin-top: 10px; }
   </style>
 </head>
 <body>
-  <h2>Monitor TX Santa Teresa</h2>
-  <button id="btnToggle" class="btn-play">Ouvir Áudio ao Vivo</button>
-  <p id="status">Aguardando clique para iniciar o áudio...</p>
+<div class="container">
+  <h2>POSTO TX STA. TEREZA</h2>
+  <div class="sub">Supervisão Remota • 230 km</div>
 
-  <script>
-    const btn = document.getElementById('btnToggle');
-    const status = document.getElementById('status');
+  <!-- CARTÃO DE ÁUDIO -->
+  <div class="card">
+    <h3>MONITORAMENTO DE ÁUDIO</h3>
+    <button id="btnToggle" class="btn-full btn-play">Ouvir Áudio ao Vivo</button>
+    <div id="status">Conectando ao servidor...</div>
+  </div>
 
-    let isPlaying = false;
-    let ws = null;
-    let audioCtx = null;
+  <!-- CARTÃO DE TELEMETRIA -->
+  <div class="card">
+    <h3>LEITURAS DO POSTO (AO VIVO)</h3>
+    <div class="row">
+      <span>Porta do Abrigo (Pino 22):</span>
+      <span id="valPorta" class="badge off">Aguardando...</span>
+    </div>
+    <div class="row">
+      <span>Sinal Wi-Fi Local:</span>
+      <span id="valWifi">-- dBm</span>
+    </div>
+    <div class="row">
+      <span>Tempo Ligado (Uptime):</span>
+      <span id="valUptime">--</span>
+    </div>
+  </div>
 
-    btn.onclick = () => {
-      if (!isPlaying) {
-        iniciarAudio();
-      } else {
-        pararAudio();
+  <!-- CARTÃO DE COMANDO REMOTO -->
+  <div class="card">
+    <h3>CONTROLE DE EQUIPAMENTOS</h3>
+    <div style="margin-bottom: 12px;">
+      <input type="password" id="pinInput" placeholder="Digite o PIN (ex: 1234)" maxlength="8">
+    </div>
+    <div class="row">
+      <span>Relé 1 (Pino 16): <b id="stRele1" style="color:#aaa">--</b></span>
+      <button class="btn-cmd" onclick="enviarComando('rele1')">Alternar</button>
+    </div>
+    <div class="row">
+      <span>Relé 2 (Pino 17): <b id="stRele2" style="color:#aaa">--</b></span>
+      <button class="btn-cmd" onclick="enviarComando('rele2')">Alternar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const btn = document.getElementById('btnToggle');
+  const status = document.getElementById('status');
+  let isPlaying = false;
+  let audioCtx = null;
+
+  // Conecta ao WebSocket assim que abrir a página (para receber telemetria mesmo sem áudio)
+  const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+  const ws = new WebSocket(protocol + window.location.host);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = () => status.innerText = "Conectado à nuvem! Telemetria ativa.";
+  ws.onclose = () => status.innerText = "Desconectado do servidor. Recarregue a página.";
+
+  ws.onmessage = (event) => {
+    // 1. Se for dado binário -> Áudio
+    if (event.data instanceof ArrayBuffer) {
+      if (!isPlaying || !audioCtx) return;
+      const rawData = new Uint8Array(event.data);
+      const audioBuffer = audioCtx.createBuffer(1, rawData.length, 8000);
+      const channelData = audioBuffer.getChannelData(0);
+      for (let i = 0; i < rawData.length; i++) {
+        channelData[i] = (rawData[i] - 128) / 128.0;
       }
-    };
+      const source = audioCtx.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(audioCtx.destination);
+      if (nextTime < audioCtx.currentTime) nextTime = audioCtx.currentTime + 0.05;
+      source.start(nextTime);
+      nextTime += audioBuffer.duration;
+      return;
+    }
 
-    function iniciarAudio() {
+    // 2. Se for texto -> Telemetria ou Alerta
+    const msg = JSON.parse(event.data);
+    if (msg.tipo === "erro") {
+      alert(msg.texto);
+    } else if (msg.tipo === "telemetria") {
+      // Atualiza Porta
+      const elPorta = document.getElementById('valPorta');
+      if (msg.porta === 0) {
+        elPorta.innerText = "FECHADA";
+        elPorta.className = "badge ok";
+      } else {
+        elPorta.innerText = "ABERTA!";
+        elPorta.className = "badge alerta";
+      }
+
+      // Atualiza Wi-Fi e Uptime
+      document.getElementById('valWifi').innerText = msg.wifi + " dBm";
+      document.getElementById('valUptime').innerText = msg.uptime + " s";
+
+      // Atualiza status real dos Relés
+      document.getElementById('stRele1').innerText = msg.rele1 ? "LIGADO" : "DESLIGADO";
+      document.getElementById('stRele1').style.color = msg.rele1 ? "#00e676" : "#ff5252";
+      
+      document.getElementById('stRele2').innerText = msg.rele2 ? "LIGADO" : "DESLIGADO";
+      document.getElementById('stRele2').style.color = msg.rele2 ? "#00e676" : "#ff5252";
+    }
+  };
+
+  function enviarComando(alvo) {
+    const pin = document.getElementById('pinInput').value;
+    if (!pin) {
+      alert("Digite o PIN de segurança antes de acionar!");
+      return;
+    }
+    ws.send(JSON.stringify({ tipo: "comando", alvo: alvo, pin: pin }));
+  }
+
+  let nextTime = 0;
+  btn.onclick = () => {
+    if (!isPlaying) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
+      nextTime = audioCtx.currentTime;
       isPlaying = true;
       btn.innerText = "Parar Áudio";
-      btn.className = "btn-stop";
-      status.innerText = "Conectando à nuvem...";
-
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
-      let nextTime = audioCtx.currentTime;
-
-      const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-      ws = new WebSocket(protocol + window.location.host);
-      ws.binaryType = 'arraybuffer';
-
-      ws.onopen = () => {
-        status.innerText = "Conectado! Aguardando sinal do ESP32...";
-      };
-
-      ws.onclose = () => {
-        if (isPlaying) pararAudio();
-        status.innerText = "Conexão encerrada.";
-      };
-
-      ws.onmessage = (event) => {
-        if (!isPlaying) return;
-        status.innerText = "Recebendo áudio ao vivo!";
-        const rawData = new Uint8Array(event.data);
-        const audioBuffer = audioCtx.createBuffer(1, rawData.length, 8000);
-        const channelData = audioBuffer.getChannelData(0);
-
-        for (let i = 0; i < rawData.length; i++) {
-          channelData[i] = (rawData[i] - 128) / 128.0;
-        }
-
-        const source = audioCtx.createBufferSource();
-        source.buffer = audioBuffer;
-        source.connect(audioCtx.destination);
-
-        if (nextTime < audioCtx.currentTime) nextTime = audioCtx.currentTime + 0.05;
-        source.start(nextTime);
-        nextTime += audioBuffer.duration;
-      };
-    }
-
-    function pararAudio() {
+      btn.className = "btn-full btn-stop";
+    } else {
       isPlaying = false;
+      if (audioCtx) { audioCtx.close(); audioCtx = null; }
       btn.innerText = "Ouvir Áudio ao Vivo";
-      btn.className = "btn-play";
-      status.innerText = "Áudio pausado.";
-
-      if (ws) {
-        ws.close();
-        ws = null;
-      }
-      if (audioCtx) {
-        audioCtx.close();
-        audioCtx = null;
-      }
+      btn.className = "btn-full btn-play";
     }
-  </script>
+  };
+</script>
 </body>
 </html>
 
