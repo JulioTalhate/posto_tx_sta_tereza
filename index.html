@@ -99,7 +99,8 @@
       const source = audioCtx.createBufferSource();
       source.buffer = audioBuffer;
       source.connect(audioCtx.destination);
-      if (nextTime < audioCtx.currentTime) nextTime = audioCtx.currentTime + 0.05;
+      if (nextTime < audioCtx.currentTime) nextTime = audioCtx.currentTime + 0.25;
+
       source.start(nextTime);
       nextTime += audioBuffer.duration;
       return;
