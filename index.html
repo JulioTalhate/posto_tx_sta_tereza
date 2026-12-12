@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor Remoto FM</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; background: #121212; color: #fff; padding: 40px 20px; }
+    button { padding: 15px 30px; font-size: 18px; background: #00c853; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+    button:disabled { background: #555; }
+    #status { margin-top: 20px; color: #aaa; }
+  </style>
+</head>
+<body>
+  <h2>Monitor do Transmissor (230 km)</h2>
+  <button id="btnPlay">Ouvir Áudio ao Vivo</button>
+  <p id="status">Aguardando clique para iniciar o áudio...</p>
+
+  <script>
+    const btn = document.getElementById('btnPlay');
+    const status = document.getElementById('status');
+
+    btn.onclick = () => {
+      btn.disabled = true;
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
+      let nextTime = audioCtx.currentTime;
+
+      // Conecta automaticamente usando wss:// (seguro) ou ws://
+      const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const ws = new WebSocket(protocol + window.location.host);
+      ws.binaryType = 'arraybuffer';
+
+      ws.onopen = () => status.innerText = "Conectado à nuvem! Aguardando sinal do ESP32...";
+      ws.onclose = () => { status.innerText = "Desconectado."; btn.disabled = false; };
+
+      ws.onmessage = (event) => {
+        status.innerText = "Recebendo áudio ao vivo!";
+        const rawData = new Uint8Array(event.data);
+        const audioBuffer = audioCtx.createBuffer(1, rawData.length, 8000);
+        const channelData = audioBuffer.getChannelData(0);
+
+        // Converte os bytes (0 a 255) para o formato de som do navegador (-1.0 a 1.0)
+        for (let i = 0; i < rawData.length; i++) {
+          channelData[i] = (rawData[i] - 128) / 128.0;
+        }
+
+        const source = audioCtx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(audioCtx.destination);
+
+        if (nextTime < audioCtx.currentTime) nextTime = audioCtx.currentTime + 0.05;
+        source.start(nextTime);
+        nextTime += audioBuffer.duration;
+      };
+    };
+  </script>
+</body>
+</html>
