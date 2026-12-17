@@ -1,176 +1,247 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Central de Telemetria - Rede FM</title>
   <style>
-    body { font-family: 'Segoe UI', sans-serif; background: #121212; color: #fff; margin: 0; padding: 20px; }
-    .header { max-width: 1100px; margin: 0 auto 20px auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; background: #1e1e1e; padding: 15px 20px; border-radius: 10px; border: 1px solid #333; gap: 15px; }
-    .header h2 { margin: 0; color: #00e676; font-size: 20px; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+    header {
+      max-width: 1200px; margin: 0 auto 24px auto;
+      display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center;
+      background: var(--card); padding: 16px 20px; border-radius: 12px; border: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.3rem; letter-spacing: 0.5px; }
+    .status-srv { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
     .pin-box { display: flex; align-items: center; gap: 10px; }
-    .pin-box input { padding: 8px 12px; border-radius: 6px; border: 1px solid #444; background: #2a2a2a; color: #fff; font-size: 15px; width: 130px; text-align: center; letter-spacing: 3px; }
-    .grid { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-    .card { background: #1e1e1e; border-radius: 10px; padding: 18px; border: 1px solid #333; transition: 0.3s; }
-    .card.offline { border-color: #b71c1c; opacity: 0.75; }
-    .card-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom: 12px; }
-    .card-title { font-size: 17px; font-weight: bold; }
-    .badge { padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 12px; }
-    .ok { background: #1b5e20; color: #a5d6a7; }
-    .alerta { background: #b71c1c; color: #ffcdd2; }
-    .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; font-size: 14px; }
-    button { padding: 10px 15px; font-size: 14px; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    .btn-audio { width: 100%; margin-top: 8px; padding: 12px; font-size: 15px; }
-    .btn-play { background: #00c853; }
-    .btn-stop { background: #d50000; }
-    .btn-cmd { background: #2979ff; padding: 6px 12px; font-size: 13px; }
-    button:disabled { background: #444; cursor: not-allowed; }
-    #vazio { text-align: center; color: #888; margin-top: 50px; font-size: 16px; }
+    .pin-box input {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 12px; border-radius: 8px; width: 110px; font-size: 1rem; text-align: center;
+    }
+    .grid {
+      max-width: 1200px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .card.offline { opacity: 0.6; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .card-title { font-weight: 700; font-size: 1.1rem; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .badge.online { background: rgba(34,197,94,0.15); color: var(--green); }
+    .badge.offline { background: rgba(239,68,68,0.15); color: var(--red); }
+
+    .section-label { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.8px; margin-bottom: 6px; }
+    .sensor-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(15,23,42,0.5); padding: 10px 12px; border-radius: 8px; margin-bottom: 6px;
+    }
+    .pill { padding: 3px 9px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; }
+    .pill.ok { background: rgba(34,197,94,0.2); color: var(--green); }
+    .pill.alerta { background: rgba(239,68,68,0.2); color: var(--red); }
+    .pill.neutro { background: rgba(148,163,184,0.2); color: var(--muted); }
+
+    .rele-box {
+      background: rgba(15,23,42,0.5); padding: 10px 12px; border-radius: 8px; margin-bottom: 8px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .rele-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      flex: 1; padding: 9px 12px; border: none; border-radius: 8px; font-weight: 600;
+      cursor: pointer; transition: 0.15s; color: white; font-size: 0.85rem;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-on { background: var(--green); color: #052e16; }
+    .btn-off { background: var(--red); }
+    .btn-toggle { background: var(--blue); }
+    .btn-audio { background: #334155; margin-top: auto; }
+    .btn-audio.ouvindo { background: var(--amber); color: #451a03; }
+    .pulso-status { font-size: 0.8rem; color: var(--amber); font-weight: 600; }
   </style>
 </head>
 <body>
 
-  <div class="header">
-    <div>
-      <h2>CENTRAL DE TELEMETRIA E ÁUDIO</h2>
-      <small id="connStatus" style="color:#aaa;">Conectando ao servidor...</small>
-    </div>
-    <div class="pin-box">
-      <label for="pinInput" style="font-size:14px; color:#bbb;">PIN de Comando:</label>
-      <input type="password" id="pinInput" placeholder="1234" maxlength="8">
-    </div>
+<header>
+  <div>
+    <h1>CENTRAL DE TELEMETRIA E ÁUDIO</h1>
+    <div id="srvStatus" class="status-srv">Conectando ao servidor...</div>
   </div>
+  <div class="pin-box">
+    <label for="pinInput">PIN de Comando:</label>
+    <input type="password" id="pinInput" placeholder="••••" maxlength="8" />
+  </div>
+</header>
 
-  <div id="vazio">Aguardando conexão dos postos transmissores...</div>
-  <div class="grid" id="gridPostos"></div>
+<main id="gridPostos" class="grid">
+  <div style="color: var(--muted);">Aguardando conexão dos postos transmissores...</div>
+</main>
 
 <script>
-  const grid = document.getElementById('gridPostos');
-  const vazio = document.getElementById('vazio');
-  const connStatus = document.getElementById('connStatus');
-
-  let postoOuvindo = null;
-  let audioCtx = null;
-  let nextTime = 0;
-
-  const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-  const ws = new WebSocket(protocol + window.location.host);
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}`);
   ws.binaryType = 'arraybuffer';
 
-  ws.onopen = () => connStatus.innerText = "Conectado à nuvem • Monitoramento em tempo real";
-  ws.onclose = () => connStatus.innerText = "Desconectado do servidor. Recarregue a página.";
+  const postos = {};
+  let postoOuvindo = null;
+  let audioCtx = null;
+  let nextPlayTime = 0;
+
+  ws.onopen = () => {
+    document.getElementById('srvStatus').textContent = 'Conectado à Central (WSS Ativo)';
+  };
+
+  ws.onclose = () => {
+    document.getElementById('srvStatus').textContent = 'Desconectado! Recarregue a página.';
+  };
 
   ws.onmessage = (event) => {
-    // 1. ÁUDIO BINÁRIO DO POSTO SELECIONADO
+    // 1. Áudio Binário PCM 16-bit 8kHz Mono
     if (event.data instanceof ArrayBuffer) {
-      if (!postoOuvindo || !audioCtx) return;
-      const rawData = new Uint8Array(event.data);
-      const audioBuffer = audioCtx.createBuffer(1, rawData.length, 8000);
-      const channelData = audioBuffer.getChannelData(0);
-      for (let i = 0; i < rawData.length; i++) {
-        channelData[i] = (rawData[i] - 128) / 128.0;
-      }
-      const source = audioCtx.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(audioCtx.destination);
-      if (nextTime < audioCtx.currentTime) nextTime = audioCtx.currentTime + 0.25;
-      source.start(nextTime);
-      nextTime += audioBuffer.duration;
+      tocarAudioPCM(event.data);
       return;
     }
 
-    // 2. DADOS DOS POSTOS (JSON)
+    // 2. Mensagens JSON
     const msg = JSON.parse(event.data);
-    if (msg.tipo === 'erro') {
-      alert(msg.texto);
-    } else if (msg.tipo === 'lista_postos') {
-      for (const id in msg.postos) renderizarPosto(msg.postos[id]);
+    if (msg.tipo === 'lista_postos') {
+      Object.assign(postos, msg.postos);
+      renderizar();
     } else if (msg.tipo === 'atualizacao_posto') {
-      renderizarPosto(msg.dados);
+      postos[msg.dados.posto] = msg.dados;
+      renderizar();
+    } else if (msg.tipo === 'erro') {
+      alert(msg.texto);
     }
   };
 
-  function renderizarPosto(dados) {
-    vazio.style.display = 'none';
-    const safeId = dados.posto.replace(/[^a-zA-Z0-9_-]/g, '_');
-    let card = document.getElementById('card_' + safeId);
-
-    if (!card) {
-      card = document.createElement('div');
-      card.id = 'card_' + safeId;
-      grid.appendChild(card);
-    }
-
-    // Se o posto que estávamos ouvindo ficou offline, para o áudio automaticamente
-    if (!dados.online && postoOuvindo === dados.posto) {
-      alternarAudio(dados.posto);
-    }
-
-    card.className = dados.online ? 'card' : 'card offline';
-    const ouvindoEste = (postoOuvindo === dados.posto);
-
-    card.innerHTML = `
-      <div class="card-top">
-        <span class="card-title">${dados.posto}</span>
-        <span class="badge ${dados.online ? 'ok' : 'alerta'}">${dados.online ? 'ONLINE' : 'OFFLINE'}</span>
-      </div>
-      <div class="row">
-        <span>Porta do Abrigo:</span>
-        <span class="badge ${dados.porta === 0 ? 'ok' : 'alerta'}">${dados.porta === 0 ? 'FECHADA' : 'ABERTA!'}</span>
-      </div>
-      <div class="row">
-        <span>Sinal Wi-Fi / Uptime:</span>
-        <span>${dados.wifi} dBm • ${dados.uptime}s</span>
-      </div>
-      <div class="row">
-        <span>Relé 1 (Pino 16): <b style="color:${dados.rele1 ? '#00e676' : '#ff5252'}">${dados.rele1 ? 'LIGADO' : 'DESLIGADO'}</b></span>
-        <button class="btn-cmd" ${!dados.online ? 'disabled' : ''} onclick="enviarComando('${dados.posto}', 'rele1')">Alternar</button>
-      </div>
-      <div class="row">
-        <span>Relé 2 (Pino 17): <b style="color:${dados.rele2 ? '#00e676' : '#ff5252'}">${dados.rele2 ? 'LIGADO' : 'DESLIGADO'}</b></span>
-        <button class="btn-cmd" ${!dados.online ? 'disabled' : ''} onclick="enviarComando('${dados.posto}', 'rele2')">Alternar</button>
-      </div>
-      <button class="btn-audio ${ouvindoEste ? 'btn-stop' : 'btn-play'}" ${!dados.online ? 'disabled' : ''} onclick="alternarAudio('${dados.posto}')">
-        ${ouvindoEste ? 'Parar Áudio deste Posto' : 'Ouvir Áudio ao Vivo'}
-      </button>
-    `;
-  }
-
-  function enviarComando(posto, alvo) {
-    const pin = document.getElementById('pinInput').value;
+  function enviarComando(postoId, releId, acao) {
+    const pin = document.getElementById('pinInput').value.trim();
     if (!pin) {
-      alert('Digite o PIN de Comando no topo da página!');
+      alert('Digite o PIN de Comando no topo da página antes de acionar!');
+      document.getElementById('pinInput').focus();
       return;
     }
-    ws.send(JSON.stringify({ tipo: 'comando', posto, alvo, pin }));
+    if (acao === 'pulso_desligar') {
+      if (!confirm('Confirma enviar pulso de 10 segundos para DESLIGAR este computador?')) return;
+    }
+    ws.send(JSON.stringify({
+      tipo: 'comando',
+      posto: postoId,
+      rele: releId,
+      acao: acao,
+      pin: pin
+    }));
   }
 
-  function alternarAudio(posto) {
-    if (postoOuvindo === posto) {
-      // Parar áudio
-      postoOuvindo = null;
-      if (audioCtx) { audioCtx.close(); audioCtx = null; }
-      ws.send(JSON.stringify({ tipo: 'selecionar_audio', posto: null }));
-    } else {
-      // Iniciar áudio deste posto (e trocar automaticamente se estava ouvindo outro)
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
-      }
-      nextTime = audioCtx.currentTime;
-      postoOuvindo = posto;
-      ws.send(JSON.stringify({ tipo: 'selecionar_audio', posto }));
+  function alternarAudio(postoId) {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
     }
-    // Atualiza o visual dos botões imediatamente
-    document.querySelectorAll('.btn-audio').forEach(b => {
-      if (b.getAttribute('onclick').includes(`'${postoOuvindo}'`)) {
-        b.className = 'btn-audio btn-stop';
-        b.innerText = 'Parar Áudio deste Posto';
-      } else {
-        b.className = 'btn-audio btn-play';
-        b.innerText = 'Ouvir Áudio ao Vivo';
-      }
-    });
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    postoOuvindo = (postoOuvindo === postoId) ? null : postoId;
+    nextPlayTime = 0;
+    ws.send(JSON.stringify({ tipo: 'selecionar_audio', posto: postoOuvindo }));
+    renderizar();
   }
-</script>
-</body>
-</html>
+
+  function tocarAudioPCM(arrayBuffer) {
+    if (!audioCtx || !postoOuvindo) return;
+    const int16 = new Int16Array(arrayBuffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
+
+    const buffer = audioCtx.createBuffer(1, float32.length, 8000);
+    buffer.getChannelData(0).set(float32);
+
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+
+    const now = audioCtx.currentTime;
+    if (nextPlayTime < now) nextPlayTime = now + 0.25; // Buffer de 0.25s
+    source.start(nextPlayTime);
+    nextPlayTime += buffer.duration;
+  }
+
+  function renderizar() {
+    const grid = document.getElementById('gridPostos');
+    const chaves = Object.keys(postos);
+    if (chaves.length === 0) return;
+
+    grid.innerHTML = chaves.map(id => {
+      const p = postos[id];
+      const online = p.online;
+      const ouvindo = (postoOuvindo === id);
+
+      // --- SENSORES (Suporta array dinâmico OU formato antigo portaAberta) ---
+      let htmlSensores = '';
+      if (Array.isArray(p.sensores)) {
+        htmlSensores = p.sensores.map(s => {
+          const classe = s.ativo ? (s.cor1 || 'alerta') : (s.cor1 === 'ok' ? 'alerta' : 'ok');
+          const texto = s.ativo ? (s.txt1 || 'ATIVO') : (s.txt0 || 'Normal');
+          return `<div class="sensor-item"><span>${s.nome}</span><span class="pill ${classe}">${texto}</span></div>`;
+        }).join('');
+      } else if (typeof p.portaAberta !== 'undefined') {
+        htmlSensores = `<div class="sensor-item"><span>Porta</span><span class="pill ${p.portaAberta ? 'alerta' : 'ok'}">${p.portaAberta ? 'ABERTA' : 'Fechada'}</span></div>`;
+      }
+
+      // --- RELÉS (Suporta tipo "pc" pulsado, tipo "fixo" ou formato antigo) ---
+      let htmlReles = '';
+      if (Array.isArray(p.reles)) {
+        htmlReles = p.reles.map(r => {
+          if (r.tipo === 'pc') {
+            return `
+              <div class="rele-box">
+                <div class="rele-top">
+                  <span>${r.nome}</span>
+                  ${r.ocupado ? `<span class="pulso-status">${r.statusPulso || 'Acionando...'}</span>` : ''}
+                </div>
+                <div class="btn-row">
+                  <button class="btn-on" ${!online || r.ocupado ? 'disabled' : ''} onclick="enviarComando('${id}', ${r.id}, 'pulso_ligar')">Ligar (2s)</button>
+                  <button class="btn-off" ${!online || r.ocupado ? 'disabled' : ''} onclick="enviarComando('${id}', ${r.id}, 'pulso_desligar')">Desligar (10s)</button>
+                </div>
+              </div>`;
+          } else {
+            return `
+              <div class="rele-box">
+                <div class="rele-top">
+                  <span>${r.nome}</span>
+                  <span class="pill ${r.estado ? 'ok' : 'neutro'}">${r.estado ? 'LIGADO' : 'Desligado'}</span>
+                </div>
+                <button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', ${r.id}, 'alternar')">
+                  ${r.estado ? 'Desligar' : 'Ligar'}
+                </button>
+              </div>`;
+          }
+        }).join('');
+      } else if (typeof p.rele1 !== 'undefined') {
+        // Retrocompatibilidade com o código atual do Posto Sta. Tereza
+        htmlReles = `
+          <div class="rele-box">
+            <div class="rele-top"><span>Relé 1</span><span class="pill ${p.rele1 ? 'ok' : 'neutro'}">${p.rele1 ? 'LIGADO' : 'Desligado'}</span></div>
+            <button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', 1, 'alternar')">Alternar Relé 1</button>
+          </div>
+          <div class="rele-box">
+            <div class="rele-top"><span>Relé 2</span><span class="pill ${p.rele2 ? 'ok' : 'neutro'}">${p.rele2 ? 'LIGADO' : 'Desligado'}</span></div>
+<button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', 2, 'alternar')">Alternar Relé 2
+`;
+}
+return <div class="card ${online ? '' : 'offline'}"> <div class="card-header"> <span class="card-title">${p.nome || id}</span> <span class="badge ${online ? 'online' : 'offline'}">${online ? 'ONLINE' : 'OFFLINE'}</span> </div> <div> <div class="section-label">Sensores</div> ${htmlSensores} </div> <div> <div class="section-label">Comandos</div> ${htmlReles} </div> <button class="btn-audio ${ouvindo ? 'ouvindo' : ''}" ${!online ? 'disabled' : ''} onclick="alternarAudio('${id}')"> ${ouvindo ? '⏹ Parar Áudio' : '🔊 Ouvir Áudio'} </button> </div>;
+}).join('');
+}
