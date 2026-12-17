@@ -148,7 +148,6 @@
     renderizar();
   }
 
-  // Decodifica PCM 8-bit unsigned (0..255) enviado pelo ESP32
   function tocarAudioPCM8Bit(arrayBuffer) {
     if (!audioCtx || !postoOuvindo) return;
     const uint8 = new Uint8Array(arrayBuffer);
@@ -179,7 +178,6 @@
       const online = p.online;
       const ouvindo = (postoOuvindo === id);
 
-      // 1. Sensores (Novo formato array OU formato antigo "porta")
       let htmlSensores = '';
       if (Array.isArray(p.sensores)) {
         htmlSensores = p.sensores.map(s => {
@@ -188,11 +186,10 @@
           return `<div class="sensor-item"><span>${s.nome}</span><span class="pill ${classe}">${texto}</span></div>`;
         }).join('');
       } else if (typeof p.porta !== 'undefined') {
-        const aberta = (p.porta === 0); // INPUT_PULLUP: 0 = fechada ou aberta conforme contato
+        const aberta = (p.porta === 0);
         htmlSensores = `<div class="sensor-item"><span>Porta</span><span class="pill ${aberta ? 'alerta' : 'ok'}">${aberta ? 'ABERTA' : 'Fechada'}</span></div>`;
       }
 
-      // 2. Relés (Novo formato array OU formato antigo rele1/rele2)
       let htmlReles = '';
       if (Array.isArray(p.reles)) {
         htmlReles = p.reles.map(r => {
@@ -229,10 +226,23 @@
           </div>
           <div class="rele-box">
             <div class="rele-top"><span>Relé 2</span><span class="pill ${p.rele2 ? 'ok' : 'neutro'}">${p.rele2 ? 'LIGADO' : 'Desligado'}</span></div>
-<button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', 'rele2')">Alternar Relé 2
-`;
-}
-const wifiTxt = p.wifi ? Wi-Fi: ${p.wifi} dBm : '';
-return  <div class="card ${online ? '' : 'offline'}"> <div class="card-header"> <div> <div class="card-title">${p.posto || id}</div> <div class="meta">${wifiTxt}</div> </div> <span class="badge ${online ? 'online' : 'offline'}">${online ? 'ONLINE' : 'OFFLINE'}</span> </div> <div> <div class="section-label">Sensores</div> ${htmlSensores} </div> <div> <div class="section-label">Comandos</div> ${htmlReles} </div> <button class="btn-audio ${ouvindo ? 'ouvindo' : ''}" ${!online ? 'disabled' : ''} onclick="alternarAudio('${id}')"> ${ouvindo ? '⏹ Parar Áudio' : '🔊 Ouvir Áudio'} </button> </div>;
+            <button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', 'rele2')">Alternar Relé 2</button>
+          </div>`;
+      }
+
+      const wifiTxt = p.wifi ? `Wi-Fi: ${p.wifi} dBm` : '';
+      return `
+        <div class="card ${online ? '' : 'offline'}">
+          <div class="card-header">
+            <div>
+${p.posto || id}
+${wifiTxt}
+${online ? 'ONLINE' : 'OFFLINE'}
+Sensores
+${htmlSensores}
+Comandos
+${htmlReles}
+<button class="btn-audio ${ouvindo ? 'ouvindo' : ''}" ${!online ? 'disabled' : ''} onclick="alternarAudio('${id}')">
+${ouvindo ? '⏹ Parar Áudio' : '🔊 Ouvir Áudio'}`;
 }).join('');
 }
