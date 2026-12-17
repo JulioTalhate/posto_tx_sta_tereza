@@ -34,12 +34,12 @@
     }
     .card.offline { opacity: 0.6; }
     .card-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-    .card-title { font-weight: 700; font-size: 1.1rem; }
+    .card-title { font-weight: 700; font-size: 1.1rem; display: block; }
     .meta { font-size: 0.78rem; color: var(--muted); }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
     .badge.online { background: rgba(34,197,94,0.15); color: var(--green); }
     .badge.offline { background: rgba(239,68,68,0.15); color: var(--red); }
-    .section-label { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.8px; margin-bottom: 6px; }
+    .section-label { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.8px; margin: 0 0 6px 0; }
     .sensor-item {
       display: flex; justify-content: space-between; align-items: center;
       background: rgba(15,23,42,0.5); padding: 10px 12px; border-radius: 8px; margin-bottom: 6px;
@@ -81,7 +81,7 @@
 </header>
 
 <main id="gridPostos" class="grid">
-  <div style="color: var(--muted);">Aguardando conexão dos postos transmissores...</div>
+  <p style="color: var(--muted);">Aguardando conexão dos postos transmissores...</p>
 </main>
 
 <script>
@@ -128,12 +128,7 @@
     if (alvo.indexOf('desligar') !== -1) {
       if (!confirm('Confirma enviar pulso de 10 segundos para DESLIGAR este computador?')) return;
     }
-    ws.send(JSON.stringify({
-      tipo: 'comando',
-      posto: postoId,
-      alvo: alvo,
-      pin: pin
-    }));
+    ws.send(JSON.stringify({ tipo: 'comando', posto: postoId, alvo: alvo, pin: pin }));
   }
 
   function alternarAudio(postoId) {
@@ -141,7 +136,6 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
-
     postoOuvindo = (postoOuvindo === postoId) ? null : postoId;
     nextPlayTime = 0;
     ws.send(JSON.stringify({ tipo: 'selecionar_audio', posto: postoOuvindo }));
@@ -152,28 +146,36 @@
     if (!audioCtx || !postoOuvindo) return;
     const uint8 = new Uint8Array(arrayBuffer);
     const float32 = new Float32Array(uint8.length);
-    for (let i = 0; i < uint8.length; i++) {
-      float32[i] = (uint8[i] - 127.5) / 127.5;
-    }
+    for (let i = 0; i < uint8.length; i++) float32[i] = (uint8[i] - 127.5) / 127.5;
     const buffer = audioCtx.createBuffer(1, float32.length, 8000);
     buffer.getChannelData(0).set(float32);
-
     const source = audioCtx.createBufferSource();
     source.buffer = buffer;
     source.connect(audioCtx.destination);
-
     const now = audioCtx.currentTime;
     if (nextPlayTime < now) nextPlayTime = now + 0.25;
     source.start(nextPlayTime);
     nextPlayTime += buffer.duration;
   }
 
+  function criarLinhaSensor(nome, classe, texto) {
+    const row = document.createElement('p');
+    row.className = 'sensor-item';
+    const lbl = document.createElement('span');
+    lbl.textContent = nome;
+    const pill = document.createElement('span');
+    pill.className = 'pill ' + classe;
+    pill.textContent = texto;
+    row.appendChild(lbl);
+    row.appendChild(pill);
+    return row;
+  }
+
   function renderizar() {
     const grid = document.getElementById('gridPostos');
     const chaves = Object.keys(postos);
     if (chaves.length === 0) return;
-
-    let htmlTotal = '';
+    grid.innerHTML = '';
 
     for (let k = 0; k < chaves.length; k++) {
       const id = chaves[k];
@@ -181,60 +183,150 @@
       const online = p.online;
       const ouvindo = (postoOuvindo === id);
 
-      let htmlSensores = '';
+      const card = document.createElement('article');
+      card.className = 'card' + (online ? '' : ' offline');
+
+      const header = document.createElement('header');
+      header.className = 'card-header';
+      header.style.margin = '0';
+      header.style.padding = '0 0 10px 0';
+      header.style.border = 'none';
+      header.style.borderBottom = '1px solid var(--border)';
+      header.style.borderRadius = '0';
+
+      const info = document.createElement('span');
+      const titulo = document.createElement('strong');
+      titulo.className = 'card-title';
+      titulo.textContent = p.posto || id;
+      const meta = document.createElement('small');
+      meta.className = 'meta';
+      meta.textContent = p.wifi ? ('Wi-Fi: ' + p.wifi + ' dBm') : '';
+      info.appendChild(titulo);
+      info.appendChild(meta);
+
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (online ? 'online' : 'offline');
+      badge.textContent = online ? 'ONLINE' : 'OFFLINE';
+
+      header.appendChild(info);
+      header.appendChild(badge);
+      card.appendChild(header);
+
+      const secSensores = document.createElement('section');
+      const lblS = document.createElement('p');
+      lblS.className = 'section-label';
+      lblS.textContent = 'Sensores';
+      secSensores.appendChild(lblS);
+
       if (Array.isArray(p.sensores)) {
         for (let i = 0; i < p.sensores.length; i++) {
           const s = p.sensores[i];
           const classe = s.ativo ? (s.cor1 || 'alerta') : (s.cor1 === 'ok' ? 'alerta' : 'ok');
           const texto = s.ativo ? (s.txt1 || 'ATIVO') : (s.txt0 || 'Normal');
-          htmlSensores += '<div class="sensor-item"><span>' + s.nome + '</span><span class="pill ' + classe + '">' + texto + '</span></div>';
+          secSensores.appendChild(criarLinhaSensor(s.nome, classe, texto));
         }
       } else if (typeof p.porta !== 'undefined') {
         const aberta = (p.porta === 0);
-        htmlSensores += '<div class="sensor-item"><span>Porta</span><span class="pill ' + (aberta ? 'alerta' : 'ok') + '">' + (aberta ? 'ABERTA' : 'Fechada') + '</span></div>';
+        secSensores.appendChild(criarLinhaSensor('Porta', aberta ? 'alerta' : 'ok', aberta ? 'ABERTA' : 'Fechada'));
       }
+      card.appendChild(secSensores);
 
-      let htmlReles = '';
+      const secComandos = document.createElement('section');
+      const lblC = document.createElement('p');
+      lblC.className = 'section-label';
+      lblC.textContent = 'Comandos';
+      secComandos.appendChild(lblC);
+
       if (Array.isArray(p.reles)) {
         for (let i = 0; i < p.reles.length; i++) {
           const r = p.reles[i];
-          if (r.tipo === 'pc') {
-            const st = r.ocupado ? '<span class="pulso-status">' + (r.statusPulso || 'Acionando...') + '</span>' : '';
-            const dis = (!online || r.ocupado) ? 'disabled' : '';
-            htmlReles += '<div class="rele-box"><div class="rele-top"><span>' + r.nome + '</span>' + st + '</div>' +
-              '<div class="btn-row">' +
-              '<button class="btn-on" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele' + r.id + '_ligar\')">Ligar (2s)</button>' +
-              '<button class="btn-off" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele' + r.id + '_desligar\')">Desligar (10s)</button>' +
-              '</div></div>';
-          } else {
-            const dis = !online ? 'disabled' : '';
-            htmlReles += '<div class="rele-box"><div class="rele-top"><span>' + r.nome + '</span>' +
-              '<span class="pill ' + (r.estado ? 'ok' : 'neutro') + '">' + (r.estado ? 'LIGADO' : 'Desligado') + '</span></div>' +
-              '<button class="btn-toggle" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele' + r.id + '\')">' + (r.estado ? 'Desligar' : 'Ligar') + '</button></div>';
-          }
-        }
-      } else if (typeof p.rele1 !== 'undefined') {
-        const dis = !online ? 'disabled' : '';
-        htmlReles += '<div class="rele-box"><div class="rele-top"><span>Relé 1</span><span class="pill ' + (p.rele1 ? 'ok' : 'neutro') + '">' + (p.rele1 ? 'LIGADO' : 'Desligado') + '</span></div>' +
-          '<button class="btn-toggle" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele1\')">Alternar Relé 1</button></div>' +
-          '<div class="rele-box"><div class="rele-top"><span>Relé 2</span><span class="pill ' + (p.rele2 ? 'ok' : 'neutro') + '">' + (p.rele2 ? 'LIGADO' : 'Desligado') + '</span></div>' +
-          '<button class="btn-toggle" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele2\')">Alternar Relé 2</button></div>';
-      }
+          const box = document.createElement('section');
+          box.className = 'rele-box';
 
-const wifiTxt = p.wifi ? ('Wi-Fi: ' + p.wifi + ' dBm') : '';
-const disAudio = !online ? 'disabled' : '';
-htmlTotal += '' +
-'' + (p.posto || id) + '' + wifiTxt + '' +
-'' + (online ? 'ONLINE' : 'OFFLINE') + '' +
-'Sensores' + htmlSensores + '' +
-'Comandos' + htmlReles + '' +
-'<button class="btn-audio ' + (ouvindo ? 'ouvindo' : '') + '" ' + disAudio + ' onclick="alternarAudio('' + id + '')">' +
-(ouvindo ? '⏹ Parar Áudio' : '🔊 Ouvir Áudio') + '';
+          const top = document.createElement('p');
+          top.className = 'rele-top';
+          top.style.margin = '0';
+const rNome = document.createElement('span');
+rNome.textContent = r.nome;
+top.appendChild(rNome);
+if (r.tipo === 'pc') {
+if (r.ocupado) {
+const st = document.createElement('span');
+st.className = 'pulso-status';
+st.textContent = r.statusPulso || 'Acionando...';
+top.appendChild(st);
 }
-grid.innerHTML = htmlTotal;}
-      grid.innerHTML = htmlTotal;
-  }
+box.appendChild(top);
+const rowBtn = document.createElement('p');
+rowBtn.className = 'btn-row';
+rowBtn.style.margin = '0';
+const btnOn = document.createElement('button');
+btnOn.className = 'btn-on';
+btnOn.textContent = 'Ligar (2s)';
+btnOn.disabled = !online || r.ocupado;
+btnOn.onclick = function() { enviarComando(id, 'rele' + r.id + '_ligar'); };
+const btnOff = document.createElement('button');
+btnOff.className = 'btn-off';
+btnOff.textContent = 'Desligar (10s)';
+btnOff.disabled = !online || r.ocupado;
+btnOff.onclick = function() { enviarComando(id, 'rele' + r.id + '_desligar'); };
+rowBtn.appendChild(btnOn);
+rowBtn.appendChild(btnOff);
+box.appendChild(rowBtn);
+} else {
+const pill = document.createElement('span');
+pill.className = 'pill ' + (r.estado ? 'ok' : 'neutro');
+pill.textContent = r.estado ? 'LIGADO' : 'Desligado';
+top.appendChild(pill);
+box.appendChild(top);
+const btn = document.createElement('button');
+btn.className = 'btn-toggle';
+btn.textContent = r.estado ? 'Desligar' : 'Ligar';
+btn.disabled = !online;
+btn.onclick = function() { enviarComando(id, 'rele' + r.id); };
+box.appendChild(btn);
+}
+secComandos.appendChild(box);
+}
+} else if (typeof p.rele1 !== 'undefined') {
+const listaAntiga = [
+{ nome: 'Relé 1', estado: p.rele1, alvo: 'rele1' },
+{ nome: 'Relé 2', estado: p.rele2, alvo: 'rele2' }
+];
+for (let i = 0; i < listaAntiga.length; i++) {
+const item = listaAntiga[i];
+const box = document.createElement('section');
+box.className = 'rele-box';
+const top = document.createElement('p');
+top.className = 'rele-top';
+top.style.margin = '0';
+const nm = document.createElement('span');
+nm.textContent = item.nome;
+const pill = document.createElement('span');
+pill.className = 'pill ' + (item.estado ? 'ok' : 'neutro');
+pill.textContent = item.estado ? 'LIGADO' : 'Desligado';
+top.appendChild(nm);
+top.appendChild(pill);
+box.appendChild(top);
+const btn = document.createElement('button');
+btn.className = 'btn-toggle';
+btn.textContent = 'Alternar ' + item.nome;
+btn.disabled = !online;
+btn.onclick = function() { enviarComando(id, item.alvo); };
+box.appendChild(btn);
+secComandos.appendChild(box);
+}
+}
+card.appendChild(secComandos);
+const btnAudio = document.createElement('button');
+btnAudio.className = 'btn-audio' + (ouvindo ? ' ouvindo' : '');
+btnAudio.disabled = !online;
+btnAudio.textContent = ouvindo ? '⏹ Parar Áudio' : '🔊 Ouvir Áudio';
+btnAudio.onclick = function() { alternarAudio(id); };
+card.appendChild(btnAudio);
+grid.appendChild(card);
+}
+}
 </script>
 </body>
 </html>
-
