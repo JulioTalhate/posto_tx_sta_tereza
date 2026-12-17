@@ -86,7 +86,7 @@
 
 <script>
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const ws = new WebSocket(`${proto}//${location.host}`);
+  const ws = new WebSocket(proto + '//' + location.host);
   ws.binaryType = 'arraybuffer';
 
   const postos = {};
@@ -94,14 +94,14 @@
   let audioCtx = null;
   let nextPlayTime = 0;
 
-  ws.onopen = () => {
+  ws.onopen = function() {
     document.getElementById('srvStatus').textContent = 'Conectado à Central (WSS Ativo)';
   };
-  ws.onclose = () => {
+  ws.onclose = function() {
     document.getElementById('srvStatus').textContent = 'Desconectado! Recarregue a página.';
   };
 
-  ws.onmessage = (event) => {
+  ws.onmessage = function(event) {
     if (event.data instanceof ArrayBuffer) {
       tocarAudioPCM8Bit(event.data);
       return;
@@ -125,7 +125,7 @@
       document.getElementById('pinInput').focus();
       return;
     }
-    if (alvo.includes('desligar')) {
+    if (alvo.indexOf('desligar') !== -1) {
       if (!confirm('Confirma enviar pulso de 10 segundos para DESLIGAR este computador?')) return;
     }
     ws.send(JSON.stringify({
@@ -173,76 +173,63 @@
     const chaves = Object.keys(postos);
     if (chaves.length === 0) return;
 
-    grid.innerHTML = chaves.map(id => {
+    let htmlTotal = '';
+
+    for (let k = 0; k < chaves.length; k++) {
+      const id = chaves[k];
       const p = postos[id];
       const online = p.online;
       const ouvindo = (postoOuvindo === id);
 
       let htmlSensores = '';
       if (Array.isArray(p.sensores)) {
-        htmlSensores = p.sensores.map(s => {
+        for (let i = 0; i < p.sensores.length; i++) {
+          const s = p.sensores[i];
           const classe = s.ativo ? (s.cor1 || 'alerta') : (s.cor1 === 'ok' ? 'alerta' : 'ok');
           const texto = s.ativo ? (s.txt1 || 'ATIVO') : (s.txt0 || 'Normal');
-          return `<div class="sensor-item"><span>${s.nome}</span><span class="pill ${classe}">${texto}</span></div>`;
-        }).join('');
+          htmlSensores += '<div class="sensor-item"><span>' + s.nome + '</span><span class="pill ' + classe + '">' + texto + '</span></div>';
+        }
       } else if (typeof p.porta !== 'undefined') {
         const aberta = (p.porta === 0);
-        htmlSensores = `<div class="sensor-item"><span>Porta</span><span class="pill ${aberta ? 'alerta' : 'ok'}">${aberta ? 'ABERTA' : 'Fechada'}</span></div>`;
+        htmlSensores += '<div class="sensor-item"><span>Porta</span><span class="pill ' + (aberta ? 'alerta' : 'ok') + '">' + (aberta ? 'ABERTA' : 'Fechada') + '</span></div>';
       }
 
       let htmlReles = '';
       if (Array.isArray(p.reles)) {
-        htmlReles = p.reles.map(r => {
+        for (let i = 0; i < p.reles.length; i++) {
+          const r = p.reles[i];
           if (r.tipo === 'pc') {
-            return `
-              <div class="rele-box">
-                <div class="rele-top">
-                  <span>${r.nome}</span>
-                  ${r.ocupado ? `<span class="pulso-status">${r.statusPulso || 'Acionando...'}</span>` : ''}
-                </div>
-                <div class="btn-row">
-                  <button class="btn-on" ${!online || r.ocupado ? 'disabled' : ''} onclick="enviarComando('${id}', 'rele${r.id}_ligar')">Ligar (2s)</button>
-                  <button class="btn-off" ${!online || r.ocupado ? 'disabled' : ''} onclick="enviarComando('${id}', 'rele${r.id}_desligar')">Desligar (10s)</button>
-                </div>
-              </div>`;
+            const st = r.ocupado ? '<span class="pulso-status">' + (r.statusPulso || 'Acionando...') + '</span>' : '';
+            const dis = (!online || r.ocupado) ? 'disabled' : '';
+            htmlReles += '<div class="rele-box"><div class="rele-top"><span>' + r.nome + '</span>' + st + '</div>' +
+              '<div class="btn-row">' +
+              '<button class="btn-on" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele' + r.id + '_ligar\')">Ligar (2s)</button>' +
+              '<button class="btn-off" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele' + r.id + '_desligar\')">Desligar (10s)</button>' +
+              '</div></div>';
           } else {
-            return `
-              <div class="rele-box">
-                <div class="rele-top">
-                  <span>${r.nome}</span>
-                  <span class="pill ${r.estado ? 'ok' : 'neutro'}">${r.estado ? 'LIGADO' : 'Desligado'}</span>
-                </div>
-                <button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', 'rele${r.id}')">
-                  ${r.estado ? 'Desligar' : 'Ligar'}
-                </button>
-              </div>`;
+            const dis = !online ? 'disabled' : '';
+            htmlReles += '<div class="rele-box"><div class="rele-top"><span>' + r.nome + '</span>' +
+              '<span class="pill ' + (r.estado ? 'ok' : 'neutro') + '">' + (r.estado ? 'LIGADO' : 'Desligado') + '</span></div>' +
+              '<button class="btn-toggle" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele' + r.id + '\')">' + (r.estado ? 'Desligar' : 'Ligar') + '</button></div>';
           }
-        }).join('');
+        }
       } else if (typeof p.rele1 !== 'undefined') {
-        htmlReles = `
-          <div class="rele-box">
-            <div class="rele-top"><span>Relé 1</span><span class="pill ${p.rele1 ? 'ok' : 'neutro'}">${p.rele1 ? 'LIGADO' : 'Desligado'}</span></div>
-            <button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', 'rele1')">Alternar Relé 1</button>
-          </div>
-          <div class="rele-box">
-            <div class="rele-top"><span>Relé 2</span><span class="pill ${p.rele2 ? 'ok' : 'neutro'}">${p.rele2 ? 'LIGADO' : 'Desligado'}</span></div>
-            <button class="btn-toggle" ${!online ? 'disabled' : ''} onclick="enviarComando('${id}', 'rele2')">Alternar Relé 2</button>
-          </div>`;
+        const dis = !online ? 'disabled' : '';
+        htmlReles += '<div class="rele-box"><div class="rele-top"><span>Relé 1</span><span class="pill ' + (p.rele1 ? 'ok' : 'neutro') + '">' + (p.rele1 ? 'LIGADO' : 'Desligado') + '</span></div>' +
+          '<button class="btn-toggle" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele1\')">Alternar Relé 1</button></div>' +
+          '<div class="rele-box"><div class="rele-top"><span>Relé 2</span><span class="pill ' + (p.rele2 ? 'ok' : 'neutro') + '">' + (p.rele2 ? 'LIGADO' : 'Desligado') + '</span></div>' +
+          '<button class="btn-toggle" ' + dis + ' onclick="enviarComando(\'' + id + '\', \'rele2\')">Alternar Relé 2</button></div>';
       }
 
-      const wifiTxt = p.wifi ? `Wi-Fi: ${p.wifi} dBm` : '';
-      return `
-        <div class="card ${online ? '' : 'offline'}">
-          <div class="card-header">
-            <div>
-${p.posto || id}
-${wifiTxt}
-${online ? 'ONLINE' : 'OFFLINE'}
-Sensores
-${htmlSensores}
-Comandos
-${htmlReles}
-<button class="btn-audio ${ouvindo ? 'ouvindo' : ''}" ${!online ? 'disabled' : ''} onclick="alternarAudio('${id}')">
-${ouvindo ? '⏹ Parar Áudio' : '🔊 Ouvir Áudio'}`;
-}).join('');
+const wifiTxt = p.wifi ? ('Wi-Fi: ' + p.wifi + ' dBm') : '';
+const disAudio = !online ? 'disabled' : '';
+htmlTotal += '' +
+'' + (p.posto || id) + '' + wifiTxt + '' +
+'' + (online ? 'ONLINE' : 'OFFLINE') + '' +
+'Sensores' + htmlSensores + '' +
+'Comandos' + htmlReles + '' +
+'<button class="btn-audio ' + (ouvindo ? 'ouvindo' : '') + '" ' + disAudio + ' onclick="alternarAudio('' + id + '')">' +
+(ouvindo ? '⏹ Parar Áudio' : '🔊 Ouvir Áudio') + '';
+}
+grid.innerHTML = htmlTotal;
 }
