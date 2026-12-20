@@ -49,7 +49,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .alarme.calmo button{background:var(--painel2);border-color:var(--linha)}
 
 /* mural */
-.mural{max-width:1800px;margin:1rem auto 0;padding:0 1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.5rem}
+.fixo{position:sticky;top:var(--hTopo,0px);z-index:15;background:var(--fundo);padding-bottom:.6rem;border-bottom:1px solid var(--linha)}
+.mural{max-width:1800px;margin:.7rem auto 0;padding:0 1rem;max-height:8.5rem;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.5rem}
 .cel{background:var(--painel);border:1px solid var(--linha);border-left:5px solid var(--ok);border-radius:8px;
   padding:.5rem .6rem;text-align:left;display:flex;flex-direction:column;gap:.1rem;min-width:0}
 .cel b{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -122,6 +123,8 @@ body.tv .relogio{font-size:2rem}
 @media (min-width:3000px){html{font-size:28px}}
 
 @media (max-width:640px){
+  .topo{position:static}
+  .fixo{top:0px;padding-top:env(safe-area-inset-top,0px)}
   .placar{margin-left:0}
   .relogio{display:none}
   .grade{grid-template-columns:1fr}
@@ -152,6 +155,7 @@ body.tv .relogio{font-size:2rem}
   </div>
 </header>
 
+<div id="fixo" class="fixo">
 <div id="alarme" class="alarme" role="alert" hidden>
   <div class="alarme-in">
     <strong id="alarmeTitulo"></strong>
@@ -162,6 +166,7 @@ body.tv .relogio{font-size:2rem}
 </div>
 
 <nav id="mural" class="mural" aria-label="Resumo dos postos"></nav>
+</div>
 <div id="filtros" class="filtros" role="group" aria-label="Filtro de postos"></div>
 <main id="grade" class="grade">
   <p class="vazio">Aguardando conexão dos postos transmissores...</p>
@@ -513,6 +518,15 @@ function renderizar(){
   if(!vis.length) grade.appendChild(el('p', 'vazio', 'Nenhum posto neste filtro.'));
   vis.forEach(function(i){ grade.appendChild(montarCartao(i)); });
 }
+
+/* ---------- bloco fixo abaixo da barra superior ---------- */
+function medirTopo(){
+  var t = document.querySelector('.topo');
+  document.documentElement.style.setProperty('--hTopo', t.offsetHeight + 'px');
+}
+medirTopo();
+window.addEventListener('resize', medirTopo);
+if(window.ResizeObserver) new ResizeObserver(medirTopo).observe(document.querySelector('.topo'));
 
 /* ---------- relógio e contadores ---------- */
 setInterval(function(){
