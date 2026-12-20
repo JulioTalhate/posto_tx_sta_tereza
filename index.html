@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0c1a1f" />
+<title>Central de telemetria - Rede FM</title>
+<style>
+:root{
+  --fundo:#0c1a1f; --painel:#13272e; --painel2:#192f37; --linha:#243f48;
+  --texto:#e9f2ef; --suave:#86a8ab; --ok:#4fd1a1; --erro:#ff5b4f; --aviso:#f5b94a; --acao:#4aa8ff;
+  --raio:10px;
+}
+*{box-sizing:border-box;margin:0}
+html{font-size:16px}
+body{background:var(--fundo);color:var(--texto);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  min-height:100vh;padding-bottom:env(safe-area-inset-bottom,0)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:.6rem .9rem;font-weight:600;background:var(--painel2);border:1px solid var(--linha)}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acao);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* barra superior */
+.topo{position:sticky;top:0;z-index:20;background:rgba(12,26,31,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--linha);padding:calc(.7rem + env(safe-area-inset-top,0)) 1rem .7rem}
+.topo-linha{max-width:1800px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.4rem}
+.marca{display:flex;flex-direction:column;min-width:0}
+.marca h1{font-size:1.05rem;font-weight:700;letter-spacing:.01em}
+.marca span{font-size:.8rem;color:var(--suave);display:flex;align-items:center;gap:.4rem}
+.luz{width:.55rem;height:.55rem;border-radius:50%;background:var(--aviso);flex:none}
+.luz.on{background:var(--ok)} .luz.off{background:var(--erro)}
+.placar{display:flex;align-items:baseline;gap:.5rem;margin-left:auto}
+.placar b{font-size:2.2rem;line-height:1;font-weight:700}
+.placar b.ruim{color:var(--erro)}
+.placar small{color:var(--suave);font-size:.9rem}
+.relogio{font-size:1.4rem;font-weight:600;color:var(--suave)}
+.ctrl{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.pin{width:6.5rem;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:.55rem .7rem;text-align:center}
+
+/* alarme */
+.alarme{background:var(--erro);color:#2a0502;padding:.8rem 1rem;animation:piscar 1s steps(2,start) infinite}
+.alarme-in{max-width:1800px;margin:0 auto;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.alarme strong{font-size:1.15rem}
+.alarme p{flex:1;min-width:12rem;font-weight:600}
+.alarme button{background:#2a0502;color:#fff;border-color:#2a0502}
+@keyframes piscar{50%{background:#b3261b;color:#fff}}
+.alarme.calmo{animation:none;background:#5a1d18;color:#ffd9d5}
+.alarme.calmo button{background:var(--painel2);border-color:var(--linha)}
+
+/* mural */
+.mural{max-width:1800px;margin:1rem auto 0;padding:0 1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.5rem}
+.cel{background:var(--painel);border:1px solid var(--linha);border-left:5px solid var(--ok);border-radius:8px;
+  padding:.5rem .6rem;text-align:left;display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.cel b{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cel span{font-size:.75rem;color:var(--suave)}
+.cel.alerta{border-left-color:var(--aviso)}
+.cel.off{border-left-color:var(--erro);background:#2a1618;animation:pulsar 1.6s ease-in-out infinite}
+@keyframes pulsar{50%{background:#3d1a1b}}
+
+/* filtros */
+.filtros{max-width:1800px;margin:1rem auto .8rem;padding:0 1rem;display:flex;gap:.5rem;overflow-x:auto}
+.filtros button{white-space:nowrap;border-radius:999px;padding:.45rem .9rem}
+.filtros button[aria-pressed=true]{background:var(--texto);color:var(--fundo);border-color:var(--texto)}
+
+/* cartões */
+.grade{max-width:1800px;margin:0 auto;padding:0 1rem 2rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:1rem;align-items:start}
+.vazio{grid-column:1/-1;color:var(--suave);padding:2rem 0;text-align:center}
+.cartao{background:var(--painel);border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden}
+.cartao.off{border-color:var(--erro)}
+.cartao.alerta{border-color:var(--aviso)}
+.cartao.realce{animation:realce 1.2s}
+@keyframes realce{30%{box-shadow:0 0 0 3px var(--acao)}}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.8rem 1rem;border-bottom:1px solid var(--linha)}
+.cab h2{font-size:1.1rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{font-size:.8rem;color:var(--suave);display:flex;align-items:center;gap:.4rem;margin-top:.15rem}
+.sinal{display:inline-flex;align-items:flex-end;gap:2px;height:.8rem}
+.sinal i{width:3px;background:var(--linha);border-radius:1px}
+.sinal i.on{background:var(--ok)}
+.sinal i:nth-child(1){height:30%}.sinal i:nth-child(2){height:55%}.sinal i:nth-child(3){height:78%}.sinal i:nth-child(4){height:100%}
+.selo{font-size:.8rem;font-weight:700;padding:.25rem .7rem;border-radius:999px;flex:none}
+.selo.on{background:rgba(79,209,161,.15);color:var(--ok)}
+.selo.off{background:var(--erro);color:#2a0502}
+.corpo{padding:.9rem 1rem;display:flex;flex-direction:column;gap:.9rem}
+.cartao.off .corpo{opacity:.55}
+.rot{font-size:.8rem;color:var(--suave);margin-bottom:.4rem}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.chip{display:flex;align-items:center;gap:.45rem;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:.4rem .65rem;font-size:.88rem}
+.chip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--ok);flex:none}
+.chip em{font-style:normal;color:var(--suave)}
+.chip.alerta{border-color:var(--erro);background:#2a1618}
+.chip.alerta i{background:var(--erro)}
+.chip.alerta em{color:#ffb4ad;font-weight:700}
+.chip.neutro i{background:var(--suave)}
+.rele{background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:.6rem .7rem;display:flex;flex-direction:column;gap:.5rem;margin-bottom:.5rem}
+.rele:last-child{margin-bottom:0}
+.rele-topo{display:flex;justify-content:space-between;align-items:center;font-weight:600;gap:.5rem}
+.rele-topo .est{font-size:.8rem;color:var(--aviso)}
+.rele-topo .est.lig{color:var(--ok)}
+.linha-btn{display:flex;gap:.5rem}
+.linha-btn button{flex:1}
+.b-lig{background:var(--ok);color:#052e1f;border-color:var(--ok)}
+.b-des{background:transparent;color:#ff9e96;border-color:var(--erro)}
+.b-alt{background:var(--acao);color:#04223d;border-color:var(--acao)}
+.b-audio{width:100%}
+.b-audio.ouvindo{background:var(--aviso);color:#3a2600;border-color:var(--aviso)}
+
+/* aviso de som, toast */
+.aviso-som{font-size:.8rem;color:var(--aviso)}
+.toast{position:fixed;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--texto);color:var(--fundo);
+  padding:.7rem 1.1rem;border-radius:10px;font-weight:600;z-index:50;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+
+/* modo TV: só leitura, tudo maior */
+body.tv{cursor:none}
+body.tv .grade{grid-template-columns:repeat(auto-fill,minmax(24rem,1fr))}
+body.tv .comandos,body.tv .b-audio,body.tv .pin,body.tv .filtros{display:none}
+body.tv .cab h2{font-size:1.4rem}
+body.tv .chip{font-size:1.05rem}
+body.tv .placar b{font-size:3.4rem}
+body.tv .relogio{font-size:2rem}
+@media (min-width:2000px){html{font-size:20px}}
+@media (min-width:3000px){html{font-size:28px}}
+
+@media (max-width:640px){
+  .placar{margin-left:0}
+  .relogio{display:none}
+  .grade{grid-template-columns:1fr}
+  .mural{grid-auto-flow:column;grid-auto-columns:7.5rem;grid-template-columns:none;overflow-x:auto;padding-bottom:.4rem}
+  .pin{width:5.5rem}
+}
+@media (prefers-reduced-motion:reduce){.alarme,.cel.off,.cartao.realce{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="topo-linha">
+    <div class="marca">
+      <h1>Central de telemetria e áudio</h1>
+      <span><i id="luzSrv" class="luz"></i><span id="srvStatus">Conectando à central...</span></span>
+    </div>
+    <div class="placar" aria-live="polite">
+      <b id="nOn" class="num">0</b><small id="nTotal" class="num">de 0 no ar</small>
+    </div>
+    <div class="relogio num" id="relogio"></div>
+    <div class="ctrl">
+      <label for="pinInput" class="rot" style="margin:0">PIN</label>
+      <input class="pin" type="password" id="pinInput" placeholder="••••" maxlength="8" autocomplete="off" inputmode="numeric" />
+      <button id="btnSom" type="button" aria-pressed="true">Alarme sonoro: ligado</button>
+      <button id="btnTv" type="button">Modo TV</button>
+    </div>
+  </div>
+</header>
+
+<div id="alarme" class="alarme" role="alert" hidden>
+  <div class="alarme-in">
+    <strong id="alarmeTitulo"></strong>
+    <p id="alarmeTexto"></p>
+    <span id="avisoSom" class="aviso-som" hidden>Toque na tela para liberar o som</span>
+    <button id="btnSilenciar" type="button">Silenciar alarme</button>
+  </div>
+</div>
+
+<nav id="mural" class="mural" aria-label="Resumo dos postos"></nav>
+<div id="filtros" class="filtros" role="group" aria-label="Filtro de postos"></div>
+<main id="grade" class="grade">
+  <p class="vazio">Aguardando conexão dos postos transmissores...</p>
+</main>
+
+<script>
+(function(){
+'use strict';
+var postos = {};
+var postoOuvindo = null;
+var audioCtx = null, nextPlayTime = 0;
+var filtro = 'todos';
+var ws = null, centralOk = false, tentou = false;
+var offlineDesde = {};
+var pendentes = {};            // alarmes ainda não silenciados
+var somLigado = true, alarmCtx = null, sirene = null;
+var primeiraLista = true;
+
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
+function pad(n){ return (n < 10 ? '0' : '') + n; }
+function duracao(ms){
+  var s = Math.max(0, Math.floor(ms / 1000));
+  if(s < 60) return s + ' s';
+  var m = Math.floor(s / 60);
+  if(m < 60) return m + ' min ' + pad(s % 60) + ' s';
+  return Math.floor(m / 60) + ' h ' + pad(m % 60) + ' min';
+}
+function toast(t){
+  var old = document.querySelector('.toast'); if(old) old.remove();
+  var d = el('div', 'toast', t); d.setAttribute('role', 'status'); document.body.appendChild(d);
+  setTimeout(function(){ d.remove(); }, 3500);
+}
+
+/* ---------- conexão ---------- */
+function conectar(){
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + location.host);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = function(){
+    centralOk = true; tentou = true;
+    $('srvStatus').textContent = 'Conectado à central';
+    $('luzSrv').className = 'luz on';
+    if(postoOuvindo) ws.send(JSON.stringify({ tipo: 'selecionar_audio', posto: postoOuvindo }));
+    delete pendentes['__central'];
+    avaliarAlarme(); agendar();
+  };
+  ws.onclose = function(){
+    var estava = centralOk;
+    centralOk = false;
+    $('srvStatus').textContent = 'Sem conexão com a central. Tentando de novo...';
+    $('luzSrv').className = 'luz off';
+    if(estava || tentou) pendentes['__central'] = true;
+    avaliarAlarme(); agendar();
+    setTimeout(conectar, 3000);
+  };
+  ws.onmessage = function(ev){
+    if(ev.data instanceof ArrayBuffer){ tocarAudioPCM8Bit(ev.data); return; }
+    var msg; try{ msg = JSON.parse(ev.data); }catch(e){ return; }
+    if(msg.tipo === 'lista_postos'){
+      for(var k in msg.postos) registrar(k, msg.postos[k]);
+      primeiraLista = false;
+    } else if(msg.tipo === 'atualizacao_posto'){
+      registrar(msg.dados.posto, msg.dados);
+    } else if(msg.tipo === 'erro'){
+      toast(msg.texto);
+    }
+    avaliarAlarme(); agendar();
+  };
+}
+function registrar(id, dados){
+  var antes = postos[id];
+  postos[id] = dados;
+  if(!dados.online){
+    if(!offlineDesde[id]) offlineDesde[id] = Date.now();
+    if(antes && antes.online && !primeiraLista) pendentes[id] = true;
+  } else {
+    delete offlineDesde[id];
+    delete pendentes[id];
+  }
+}
+
+/* ---------- comandos ---------- */
+function enviarComando(postoId, alvo){
+  var pin = $('pinInput').value.trim();
+  if(!pin){ toast('Digite o PIN de comando no topo da página'); $('pinInput').focus(); return; }
+  if(alvo.indexOf('desligar') !== -1){
+    if(!confirm('Confirma enviar pulso de 10 segundos para DESLIGAR este computador?')) return;
+  }
+  ws.send(JSON.stringify({ tipo: 'comando', posto: postoId, alvo: alvo, pin: pin }));
+}
+
+/* ---------- áudio do posto (PCM 8 bit, 8 kHz) ---------- */
+function alternarAudio(postoId){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  postoOuvindo = (postoOuvindo === postoId) ? null : postoId;
+  nextPlayTime = 0;
+  ws.send(JSON.stringify({ tipo: 'selecionar_audio', posto: postoOuvindo }));
+  agendar();
+}
+function tocarAudioPCM8Bit(buf){
+  if(!audioCtx || !postoOuvindo) return;
+  var u8 = new Uint8Array(buf), f32 = new Float32Array(u8.length);
+  for(var i = 0; i < u8.length; i++) f32[i] = (u8[i] - 127.5) / 127.5;
+  var b = audioCtx.createBuffer(1, f32.length, 8000);
+  b.getChannelData(0).set(f32);
+  var src = audioCtx.createBufferSource();
+  src.buffer = b; src.connect(audioCtx.destination);
+  var now = audioCtx.currentTime;
+  if(nextPlayTime < now) nextPlayTime = now + 0.25;
+  src.start(nextPlayTime);
+  nextPlayTime += b.duration;
+}
+
+/* ---------- alarme ---------- */
+function desbloquearSom(){
+  try{
+    if(!alarmCtx) alarmCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(alarmCtx.state === 'suspended') alarmCtx.resume();
+  }catch(e){}
+  avaliarAlarme();
+}
+document.addEventListener('pointerdown', desbloquearSom);
+document.addEventListener('keydown', desbloquearSom);
+
+function iniciarSirene(){
+  if(sirene || !alarmCtx || alarmCtx.state !== 'running') return;
+  var o = alarmCtx.createOscillator(), g = alarmCtx.createGain();
+  o.type = 'square'; o.frequency.value = 640; g.gain.value = 0.1;
+  o.connect(g); g.connect(alarmCtx.destination); o.start();
+  var alto = false;
+  var t = setInterval(function(){
+    alto = !alto; o.frequency.setValueAtTime(alto ? 960 : 640, alarmCtx.currentTime);
+    if(navigator.vibrate) navigator.vibrate(200);
+  }, 450);
+  sirene = { o: o, t: t };
+}
+function pararSirene(){
+  if(!sirene) return;
+  clearInterval(sirene.t);
+  try{ sirene.o.stop(); }catch(e){}
+  sirene = null;
+}
+function nomeDe(id){ return id === '__central' ? 'Central' : ((postos[id] && postos[id].posto) || id); }
+
+function avaliarAlarme(){
+  var offs = Object.keys(postos).filter(function(i){ return !postos[i].online; });
+  var central = !centralOk && tentou;
+  var tocando = Object.keys(pendentes).length > 0;
+  var total = offs.length + (central ? 1 : 0);
+  var n = Object.keys(postos).length;
+  $('nOn').textContent = n - offs.length;
+  $('nOn').className = 'num' + (offs.length ? ' ruim' : '');
+  $('nTotal').textContent = 'de ' + n + ' no ar';
+  document.title = (total ? '(' + total + ' fora) ' : '') + 'Central de telemetria';
+
+  var box = $('alarme');
+  box.hidden = total === 0;
+  box.classList.toggle('calmo', !tocando);
+  if(total){
+    var nomes = offs.map(nomeDe);
+    if(central) nomes.unshift('Central');
+    $('alarmeTitulo').textContent = central ? 'Sem conexão com a central' : (offs.length === 1 ? '1 posto fora do ar' : offs.length + ' postos fora do ar');
+    $('alarmeTexto').textContent = central ? 'Os dados abaixo podem estar desatualizados.' : nomes.join(', ');
+  }
+  $('btnSilenciar').hidden = !tocando;
+  var travado = tocando && somLigado && !(alarmCtx && alarmCtx.state === 'running');
+  $('avisoSom').hidden = !travado;
+  if(tocando && somLigado) iniciarSirene(); else pararSirene();
+}
+$('btnSilenciar').onclick = function(){ pendentes = {}; avaliarAlarme(); };
+$('btnSom').onclick = function(){
+  somLigado = !somLigado;
+  this.setAttribute('aria-pressed', somLigado);
+  this.textContent = 'Alarme sonoro: ' + (somLigado ? 'ligado' : 'desligado');
+  avaliarAlarme();
+};
+
+/* ---------- modo TV ---------- */
+var wake = null;
+$('btnTv').onclick = function(){
+  var tv = document.body.classList.toggle('tv');
+  this.textContent = tv ? 'Sair do modo TV' : 'Modo TV';
+  if(tv){
+    if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+    if(navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ wake = w; }).catch(function(){});
+  } else {
+    if(document.fullscreenElement) document.exitFullscreen();
+    if(wake){ wake.release(); wake = null; }
+  }
+};
+document.addEventListener('fullscreenchange', function(){
+  if(!document.fullscreenElement && document.body.classList.contains('tv')) $('btnTv').click();
+});
+document.addEventListener('mousemove', function(){ document.body.style.cursor = ''; });
+
+/* ---------- interface ---------- */
+function estadoSensor(s){
+  var classe = s.ativo ? (s.cor1 || 'alerta') : (s.cor1 === 'ok' ? 'alerta' : 'ok');
+  var texto = s.ativo ? (s.txt1 || 'ativo') : (s.txt0 || 'normal');
+  return { classe: classe, texto: texto };
+}
+function listaSensores(p){
+  var out = [];
+  if(Array.isArray(p.sensores)){
+    p.sensores.forEach(function(s){ var e = estadoSensor(s); out.push({ nome: s.nome, classe: e.classe, texto: e.texto }); });
+  } else if(typeof p.porta !== 'undefined'){
+    var ab = p.porta === 0;
+    out.push({ nome: 'Porta', classe: ab ? 'alerta' : 'ok', texto: ab ? 'aberta' : 'fechada' });
+  }
+  return out;
+}
+function temAlerta(p){ return p.online && listaSensores(p).some(function(s){ return s.classe === 'alerta'; }); }
+
+var pendRender = false;
+function agendar(){ if(pendRender) return; pendRender = true; requestAnimationFrame(function(){ pendRender = false; renderizar(); }); }
+
+function sinal(dbm){
+  var v = Number(dbm), nivel = v >= -55 ? 4 : v >= -65 ? 3 : v >= -75 ? 2 : 1;
+  var w = el('span', 'sinal'); w.setAttribute('aria-hidden', 'true');
+  for(var i = 1; i <= 4; i++) w.appendChild(el('i', i <= nivel ? 'on' : ''));
+  return w;
+}
+
+function montarFiltros(ids){
+  var nOff = ids.filter(function(i){ return !postos[i].online; }).length;
+  var nAl = ids.filter(function(i){ return temAlerta(postos[i]); }).length;
+  var opcoes = [['todos', 'Todos (' + ids.length + ')'], ['offline', 'Fora do ar (' + nOff + ')'], ['alerta', 'Com alerta (' + nAl + ')']];
+  var box = $('filtros'); box.innerHTML = '';
+  opcoes.forEach(function(o){
+    var b = el('button', '', o[1]); b.type = 'button';
+    b.setAttribute('aria-pressed', filtro === o[0]);
+    b.onclick = function(){ filtro = o[0]; agendar(); };
+    box.appendChild(b);
+  });
+}
+
+function montarMural(ids){
+  var m = $('mural'); m.innerHTML = '';
+  ids.forEach(function(id){
+    var p = postos[id], off = !p.online, al = temAlerta(p);
+    var b = el('button', 'cel' + (off ? ' off' : al ? ' alerta' : '')); b.type = 'button';
+    b.appendChild(el('b', '', p.posto || id));
+    b.appendChild(el('span', 'num', off ? 'fora do ar' : al ? 'com alerta' : 'no ar'));
+    b.onclick = function(){
+      filtro = 'todos'; renderizar();
+      var c = document.querySelector('[data-posto="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      if(c){ c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('realce'); setTimeout(function(){ c.classList.remove('realce'); }, 1300); }
+    };
+    m.appendChild(b);
+  });
+}
+
+function montarCartao(id){
+  var p = postos[id], online = p.online, ouvindo = postoOuvindo === id;
+  var al = temAlerta(p);
+  var card = el('article', 'cartao' + (online ? (al ? ' alerta' : '') : ' off'));
+  card.setAttribute('data-posto', id);
+
+  var cab = el('header', 'cab');
+  var info = el('div'); info.style.minWidth = '0';
+  info.appendChild(el('h2', '', p.posto || id));
+  var sub = el('div', 'sub');
+  if(!online){
+    var t = el('span', 'num', 'fora do ar há ' + duracao(Date.now() - (offlineDesde[id] || Date.now())));
+    t.setAttribute('data-desde', id); sub.appendChild(t);
+  } else if(p.wifi){
+    sub.appendChild(sinal(p.wifi)); sub.appendChild(el('span', 'num', p.wifi + ' dBm'));
+  }
+  info.appendChild(sub);
+  cab.appendChild(info);
+  cab.appendChild(el('span', 'selo ' + (online ? 'on' : 'off'), online ? 'No ar' : 'Fora do ar'));
+  card.appendChild(cab);
+
+  var corpo = el('div', 'corpo');
+  var sens = listaSensores(p);
+  if(sens.length){
+    var s1 = el('section'); s1.appendChild(el('p', 'rot', 'Sensores'));
+    var chips = el('div', 'chips');
+    sens.forEach(function(s){
+      var c = el('div', 'chip ' + s.classe); c.appendChild(el('i'));
+      c.appendChild(el('span', '', s.nome)); c.appendChild(el('em', '', s.texto));
+      chips.appendChild(c);
+    });
+    s1.appendChild(chips); corpo.appendChild(s1);
+  }
+
+  var cmd = el('section', 'comandos'); cmd.appendChild(el('p', 'rot', 'Comandos'));
+  var temCmd = false;
+  if(Array.isArray(p.reles)){
+    p.reles.forEach(function(r){ temCmd = true; cmd.appendChild(releCartao(id, r, online)); });
+  } else if(typeof p.rele1 !== 'undefined'){
+    [{ nome: 'Relé 1', estado: p.rele1, alvo: 'rele1' }, { nome: 'Relé 2', estado: p.rele2, alvo: 'rele2' }].forEach(function(it){
+      temCmd = true;
+      var box = el('div', 'rele'), top = el('div', 'rele-topo');
+      top.appendChild(el('span', '', it.nome));
+      top.appendChild(el('span', 'est' + (it.estado ? ' lig' : ''), it.estado ? 'Ligado' : 'Desligado'));
+      box.appendChild(top);
+      var b = el('button', 'b-alt', 'Alternar ' + it.nome); b.type = 'button'; b.disabled = !online;
+      b.onclick = function(){ enviarComando(id, it.alvo); };
+      box.appendChild(b); cmd.appendChild(box);
+    });
+  }
+  if(temCmd) corpo.appendChild(cmd);
+
+  var a = el('button', 'b-audio' + (ouvindo ? ' ouvindo' : ''), ouvindo ? 'Parar áudio' : 'Ouvir áudio');
+  a.type = 'button'; a.disabled = !online; a.onclick = function(){ alternarAudio(id); };
+  corpo.appendChild(a);
+  card.appendChild(corpo);
+  return card;
+}
+
+function releCartao(id, r, online){
+  var box = el('div', 'rele'), top = el('div', 'rele-topo');
+  top.appendChild(el('span', '', r.nome));
+  if(r.tipo === 'pc'){
+    if(r.ocupado) top.appendChild(el('span', 'est', r.statusPulso || 'Acionando...'));
+    box.appendChild(top);
+    var row = el('div', 'linha-btn');
+    var on = el('button', 'b-lig', 'Ligar (2 s)'); on.type = 'button'; on.disabled = !online || r.ocupado;
+    on.onclick = function(){ enviarComando(id, 'rele' + r.id + '_ligar'); };
+    var off = el('button', 'b-des', 'Desligar (10 s)'); off.type = 'button'; off.disabled = !online || r.ocupado;
+    off.onclick = function(){ enviarComando(id, 'rele' + r.id + '_desligar'); };
+    row.appendChild(on); row.appendChild(off); box.appendChild(row);
+  } else {
+    top.appendChild(el('span', 'est' + (r.estado ? ' lig' : ''), r.estado ? 'Ligado' : 'Desligado'));
+    box.appendChild(top);
+    var b = el('button', 'b-alt', r.estado ? 'Desligar' : 'Ligar'); b.type = 'button'; b.disabled = !online;
+    b.onclick = function(){ enviarComando(id, 'rele' + r.id); };
+    box.appendChild(b);
+  }
+  return box;
+}
+
+function renderizar(){
+  var ids = Object.keys(postos);
+  if(!ids.length) return;
+  ids.sort(function(a, b){
+    function peso(i){ return !postos[i].online ? 0 : temAlerta(postos[i]) ? 1 : 2; }
+    var d = peso(a) - peso(b);
+    return d || String(postos[a].posto || a).localeCompare(String(postos[b].posto || b), 'pt-BR', { numeric: true });
+  });
+  montarMural(ids); montarFiltros(ids);
+  var vis = ids.filter(function(i){
+    return filtro === 'todos' || (filtro === 'offline' && !postos[i].online) || (filtro === 'alerta' && temAlerta(postos[i]));
+  });
+  var grade = $('grade'); grade.innerHTML = '';
+  if(!vis.length) grade.appendChild(el('p', 'vazio', 'Nenhum posto neste filtro.'));
+  vis.forEach(function(i){ grade.appendChild(montarCartao(i)); });
+}
+
+/* ---------- relógio e contadores ---------- */
+setInterval(function(){
+  var d = new Date();
+  $('relogio').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  var spans = document.querySelectorAll('[data-desde]');
+  for(var i = 0; i < spans.length; i++){
+    var id = spans[i].getAttribute('data-desde');
+    spans[i].textContent = 'fora do ar há ' + duracao(Date.now() - (offlineDesde[id] || Date.now()));
+  }
+  avaliarAlarme();
+}, 1000);
+
+conectar();
+})();
+</script>
+</body>
+</html>
