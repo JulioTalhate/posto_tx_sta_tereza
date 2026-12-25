@@ -471,6 +471,24 @@ function montarCartao(id){
       box.appendChild(b); cmd.appendChild(box);
     });
   }
+    // Atualização OTA (só aparece em placas que informam a versão)
+  if(p.versao){
+    temCmd = true;
+    var ota = el('div', 'rele'), otaTopo = el('div', 'rele-topo');
+    otaTopo.appendChild(el('span', '', 'Firmware'));
+    otaTopo.appendChild(el('span', 'est lig', 'versão ' + p.versao));
+    ota.appendChild(otaTopo);
+    var bOta = el('button', '', 'Atualizar firmware'); bOta.type = 'button';
+    bOta.disabled = !online;
+    bOta.onclick = function(){
+      if(!$('pinInput').value.trim()){ enviarComando(id, 'ota_verificar'); return; }
+      if(!confirm('Atualizar ' + (p.posto || id) + '? Se houver versão nova, a placa reinicia e os transmissores podem desligar por um instante.')) return;
+      if(postoOuvindo === id) alternarAudio(id); // a placa não atualiza com o áudio ligado
+      enviarComando(id, 'ota_verificar');
+      toast('Pedido de atualização enviado');
+    };
+    ota.appendChild(bOta); cmd.appendChild(ota);
+  }
   if(temCmd) corpo.appendChild(cmd);
 
   var a = el('button', 'b-audio' + (ouvindo ? ' ouvindo' : ''), ouvindo ? 'Parar áudio' : 'Ouvir áudio');
