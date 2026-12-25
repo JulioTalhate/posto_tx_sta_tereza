@@ -13,9 +13,10 @@ const PIN_SECRETO = "8605";
 const postos = {};
 
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'index.html')); 
 });
-
+// Arquivos de atualização OTA dos postos
+app.use('/firmware', express.static(path.join(__dirname, 'firmware')));
 wss.on('connection', (ws) => {
   ws.tipoCliente = 'desconhecido';
   ws.postoId = null;
