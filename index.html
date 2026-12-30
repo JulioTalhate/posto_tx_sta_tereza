@@ -211,7 +211,7 @@ function conectar(){
     $('srvStatus').textContent = 'Conectado à central';
     $('luzSrv').className = 'luz on';
     if(postoOuvindo) ws.send(JSON.stringify({ tipo: 'selecionar_audio', posto: postoOuvindo }));
-    delete pendentes['__central'];
+    clearTimeout(timerCentral); timerCentral = null;
     avaliarAlarme(); agendar();
   };
   ws.onclose = function(){
@@ -219,7 +219,7 @@ function conectar(){
     centralOk = false;
     $('srvStatus').textContent = 'Sem conexão com a central. Tentando de novo...';
     $('luzSrv').className = 'luz off';
-    if(estava || tentou) pendentes['__central'] = true;
+    if(estava || tentou) agendarAlarmeCentral();
     avaliarAlarme(); agendar();
     setTimeout(conectar, 3000);
   };
@@ -557,7 +557,23 @@ setInterval(function(){
   }
   avaliarAlarme();
 }, 1000);
-
+var timerCentral = null;
+function agendarAlarmeCentral(){
+  if(timerCentral || document.hidden) return;
+  timerCentral = setTimeout(function(){
+    timerCentral = null;
+    if(!centralOk && !document.hidden){ pendentes['__central'] = true; avaliarAlarme(); }
+  }, 10000);
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden){
+    clearTimeout(timerCentral); timerCentral = null;
+    delete pendentes['__central'];
+    avaliarAlarme();
+  } else if(!centralOk && tentou){
+    agendarAlarmeCentral();
+  }
+});
 conectar();
 })();
 </script>
